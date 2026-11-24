@@ -67,6 +67,17 @@ overrides:
             block_retention: 3h
         metrics_generator:
             processors: [service-graphs, span-metrics]
+            processor:
+                span_metrics:
+                    # Extra labels on traces_spanmetrics_* used by the local dashboards
+                    # (attribute dots become underscores, e.g. db_system_name).
+                    dimensions:
+                        - http.request.method
+                        - http.response.status_code
+                        - db.system.name
+                        - messaging.system
+                        - server.address
+                        - error.type
 
 usage_report:
     reporting_enabled: false

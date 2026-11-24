@@ -38,14 +38,13 @@
     ports:
       - "3100:3100"    # Loki HTTP API
 
-  # Promtail - log shipper, reads Docker logs and sends them to Loki
+  # Promtail - log shipper, discovers containers via the Docker API and sends their logs to Loki
   promtail:
     image: grafana/promtail:3.6.11
     command: [ "-config.file=/etc/promtail/promtail.yaml" ]
     volumes:
         - ./${DEPLOYMENT_PATH}/context/otel-stack/promtail.yaml:/etc/promtail/promtail.yaml
-        - /var/log:/var/log:ro
-        - /var/lib/docker/containers:/var/lib/docker/containers:ro
+        - /var/run/docker.sock:/var/run/docker.sock:ro
         - /run/promtail:/run/promtail
     networks: [ private ]
     depends_on: [loki]

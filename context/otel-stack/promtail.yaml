@@ -10,41 +10,58 @@ clients:
 
 scrape_configs:
     - job_name: docker
-      static_configs:
-          - targets: [localhost]
-            labels:
-                job: docker
-                __path__: /var/lib/docker/containers/*/*-json.log
+      # Discover containers via the Docker API to get compose labels for every log line.
+      docker_sd_configs:
+          - host: unix:///var/run/docker.sock
+            refresh_interval: 5s
+
+      relabel_configs:
+          # Do not ship logs of the observability stack itself.
+          - source_labels: [__meta_docker_container_label_com_docker_compose_service]
+            regex: '(promtail|loki|grafana|prometheus|tempo|collector)'
+            action: drop
+          - source_labels: [__meta_docker_container_label_com_docker_compose_service]
+            target_label: compose_service
+          - source_labels: [__meta_docker_container_label_com_docker_compose_project]
+            target_label: compose_project
+          - source_labels: [__meta_docker_container_name]
+            regex: '/(.*)'
+            target_label: container
+          - source_labels: [__meta_docker_container_log_stream]
+            target_label: stream
+          - target_label: job
+            replacement: docker
 
       pipeline_stages:
-          # Parse Docker JSON log structure and extract base fields
-          - docker: {}
-
-          # Parse inner JSON from the "log" field (Monolog structured log)
+          # Parse the Monolog Logstash JSON line written by the Spryker applications.
           - json:
                 expressions:
+                    level: level
+                    application: type
+                    channel: channel
                     extra_environment_application: extra.environment.application
                     extra_environment_codeBucket: extra.environment.codeBucket
                     extra_environment_environment: extra.environment.environment
                     extra_server_hostname: extra.server.hostname
-                    service_namespace: context.service_namespace
-                    service_name: context.service_name
+                    service_namespace: 'context."service.namespace"'
+                    service_name: 'context."service.name"'
                     trace_id: context.trace_id
                     span_id: context.span_id
 
-          # Promote fields as Loki labels (required for filtering and matching)
+          # Low-cardinality fields become Loki labels (used for filtering in dashboards).
           - labels:
+                level:
+                application:
+                channel:
                 service_namespace:
                 service_name:
-                trace_id:
-                span_id:
                 extra_environment_application:
                 extra_environment_codeBucket:
                 extra_environment_environment:
                 extra_server_hostname:
-                container_label_com_docker_compose_service:
 
-          # Drop internal infrastructure logs based on docker-compose service name
-          - match:
-                selector: '{container_label_com_docker_compose_service=~"(promtail|loki|grafana|prometheus|tempo|collector)"}'
-                action: drop
+          # Per-request fields go to structured metadata: queryable and linkable to Tempo
+          # without creating a new Loki stream for every request.
+          - structured_metadata:
+                trace_id:
+                span_id:
