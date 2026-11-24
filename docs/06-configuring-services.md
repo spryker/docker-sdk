@@ -713,9 +713,10 @@ docker/sdk up
 The Local OpenTelemetry Stack is a powerful tool designed for real-time monitoring of Application Performance Monitoring (APM) locally. It allows you to track APM traces across all containers or specific ones running PHP applications.
 
 This stack integrates the following containers into your local environment:
-* tempo-init
-* tempo
-* collector
+* tempo - traces storage (local retention: 3 hours)
+* collector - OpenTelemetry Collector
+* loki - logs storage
+* promtail - ships Docker container logs to Loki
 * prometheus
 * grafana
 
