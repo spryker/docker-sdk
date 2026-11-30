@@ -12,12 +12,18 @@
       - "3200:3200"    # tempo HTTP API/Grafana datasource
       - "9411"         # zipkin
 
-  # OpenTelemetry Collector (traces/metrics/logs)
+  # OpenTelemetry Collector (traces/metrics/logs).
+  # The contrib distribution is used for container log collection: it discovers containers
+  # via the Docker API and reads their log files (hence root, docker.sock and the log directory).
   collector:
-    image: otel/opentelemetry-collector:0.166.0
+    image: otel/opentelemetry-collector-contrib:0.166.0
     command: [ "--config=/etc/otel-collector.yaml" ]
+    user: "0:0"
     volumes:
       - ./${DEPLOYMENT_PATH}/context/otel-stack/otel-collector.yaml:/etc/otel-collector.yaml
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - {{ serviceName }}-{{ serviceData['engine'] }}-data:/var/lib/otelcol:rw
     networks: [ private ]
     depends_on: [tempo, loki]
     ports:
@@ -37,25 +43,6 @@
         'spryker.app.type': hidden
     ports:
       - "3100:3100"    # Loki HTTP API
-
-  # Promtail - log shipper, discovers containers via the Docker API and sends their logs to Loki
-  promtail:
-    image: grafana/promtail:3.6.11
-    command: [ "-config.file=/etc/promtail/promtail.yaml" ]
-    volumes:
-        - ./${DEPLOYMENT_PATH}/context/otel-stack/promtail.yaml:/etc/promtail/promtail.yaml
-        - /var/run/docker.sock:/var/run/docker.sock:ro
-        - /run/promtail:/run/promtail
-    networks: [ private ]
-    depends_on: [loki]
-    ports:
-        - "9080:9080"
-    healthcheck:
-        test: [ "CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9080 && printf 'GET /ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3" ]
-        interval: 30s
-        timeout: 10s
-        retries: 3
-        start_period: 10s
 
   prometheus:
       image: prom/prometheus:v3.16.0

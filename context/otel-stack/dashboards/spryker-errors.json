@@ -98,17 +98,17 @@
           "uid": "loki"
         },
         "query": {
-          "query": "label_values(compose_service)",
+          "query": "label_values(service_name)",
           "refId": "LokiVariableQueryEditor-VariableQuery",
           "type": 1,
-          "label": "compose_service"
+          "label": "service_name"
         },
-        "definition": "label_values(compose_service)",
+        "definition": "label_values(service_name)",
         "refresh": 2,
         "sort": 1,
         "multi": true,
         "includeAll": true,
-        "allValue": ".*",
+        "allValue": ".+",
         "current": {
           "selected": true,
           "text": [
@@ -376,7 +376,7 @@
       },
       "targets": [
         {
-          "expr": "label_replace(sum by (level) (count_over_time({job=\"docker\", compose_service=~\"$compose_service\", application=~\"$application\", level=~\"$level\"} |= \"$search\" [$__auto])), \"level\", \"unknown\", \"level\", \"\")",
+          "expr": "label_replace(sum by (level) (count_over_time({service_name=~\"$compose_service\", application=~\"$application\", level=~\"$level\"} |= \"$search\" [$__auto])), \"level\", \"unknown\", \"level\", \"\")",
           "legendFormat": "{{level}}",
           "queryType": "range",
           "refId": "A",
@@ -542,7 +542,7 @@
       },
       "targets": [
         {
-          "expr": "topk(20, sum by (application, message) (count_over_time({job=\"docker\", compose_service=~\"$compose_service\", application=~\"$application\", level=~\"ERROR|CRITICAL|ALERT|EMERGENCY\"} |= \"$search\" | json message=\"message\" [$__range])))",
+          "expr": "topk(20, sum by (application, message) (count_over_time({service_name=~\"$compose_service\", application=~\"$application\", level=~\"ERROR|CRITICAL|ALERT|EMERGENCY\"} |= \"$search\" | json message=\"message\" [$__range])))",
           "legendFormat": "",
           "queryType": "instant",
           "refId": "A",
@@ -599,7 +599,7 @@
       },
       "targets": [
         {
-          "expr": "{job=\"docker\", compose_service=~\"$compose_service\", application=~\"$application\", level=~\"$level\"} |= \"$search\"",
+          "expr": "{service_name=~\"$compose_service\", application=~\"$application\", level=~\"$level\"} |= \"$search\"",
           "legendFormat": "",
           "queryType": "range",
           "refId": "A",

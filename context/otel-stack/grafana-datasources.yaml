@@ -39,7 +39,7 @@ datasources:
           streamingEnabled:
               search: true
               metrics: true
-          # Trace → logs of the same request (trace_id is stored as Loki structured metadata).
+          # Trace → logs of the same request (the collector stores trace_id as Loki structured metadata).
           tracesToLogsV2:
               datasourceUid: loki
               spanStartTimeShift: "-5m"
@@ -47,7 +47,7 @@ datasources:
               filterByTraceID: false
               filterBySpanID: false
               customQuery: true
-              query: '{job="docker"} | trace_id="$${__trace.traceId}"'
+              query: '{service_name=~".+"} | trace_id="$${__trace.traceId}"'
           # Span → request rate / latency of the same operation.
           tracesToMetrics:
               datasourceUid: prometheus
@@ -73,7 +73,7 @@ datasources:
       editable: false
       jsonData:
           maxLines: 1000
-          # Log → Trace: trace_id comes from structured metadata (see promtail.yaml),
+          # Log → Trace: trace_id comes from structured metadata (see otel-collector.yaml),
           # with a fallback to the trace id inside the raw JSON line.
           derivedFields:
               - name: trace_id

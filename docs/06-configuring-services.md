@@ -714,9 +714,8 @@ The Local OpenTelemetry Stack is a powerful tool designed for real-time monitori
 
 This stack integrates the following containers into your local environment:
 * tempo - traces storage (local retention: 3 hours)
-* collector - OpenTelemetry Collector
+* collector - OpenTelemetry Collector (contrib distribution): receives traces and metrics via OTLP and collects the logs of all project containers from the Docker log files
 * loki - logs storage
-* promtail - ships Docker container logs to Loki
 * prometheus
 * grafana
 
