@@ -13,6 +13,10 @@ datasources:
       editable: false
       jsonData:
           httpMethod: GET
+          # Exemplars on span metrics (latency) → open the trace in Tempo.
+          exemplarTraceIdDestinations:
+              - name: traceID
+                datasourceUid: tempo
     - name: Tempo
       type: tempo
       access: proxy
@@ -28,14 +32,35 @@ datasources:
           httpMethod: GET
           serviceMap:
               datasourceUid: prometheus
-          tracesToLogs:
-              datasourceUid: loki          # UID Loki datasource
-              customQuery: false
-              filterByTraceID: true
+          nodeGraph:
+              enabled: true
+          search:
+              hide: false
+          streamingEnabled:
+              search: true
+              metrics: true
+          # Trace → logs of the same request (the collector stores trace_id as Loki structured metadata).
+          tracesToLogsV2:
+              datasourceUid: loki
+              spanStartTimeShift: "-5m"
+              spanEndTimeShift: "5m"
+              filterByTraceID: false
               filterBySpanID: false
-              spanStartTimeShift: "-1m"
-              spanEndTimeShift: "1m"
-              lokiSearch: true
+              customQuery: true
+              query: '{service_name=~".+"} | trace_id="$${__trace.traceId}"'
+          # Span → request rate / latency of the same operation.
+          tracesToMetrics:
+              datasourceUid: prometheus
+              spanStartTimeShift: "-5m"
+              spanEndTimeShift: "5m"
+              tags:
+                  - key: service.name
+                    value: service
+              queries:
+                  - name: Request rate
+                    query: 'sum(rate(traces_spanmetrics_calls_total{$$__tags, span_name="$${__span.name}"}[$$__rate_interval]))'
+                  - name: p95 latency
+                    query: 'histogram_quantile(0.95, sum by (le) (rate(traces_spanmetrics_latency_bucket{$$__tags, span_name="$${__span.name}"}[$$__rate_interval])))'
     - name: Loki
       type: loki
       uid: loki
@@ -47,10 +72,19 @@ datasources:
       version: 1
       editable: false
       jsonData:
-          httpMethod: GET
-          # Logs → Trace: expected that log contains trace_id=...
+          maxLines: 1000
+          # Log → Trace: trace_id comes from structured metadata (see otel-collector.yaml),
+          # with a fallback to the trace id inside the raw JSON line.
           derivedFields:
               - name: trace_id
-                matcherRegex: 'trace_id="?([0-9a-fA-F]{32})"?'
+                matcherType: label
+                matcherRegex: trace_id
                 datasourceUid: tempo
                 url: '$${__value.raw}'
+                urlDisplayLabel: Open trace
+              - name: TraceID
+                matcherType: regex
+                matcherRegex: '"trace_id":\s*"([0-9a-fA-F]{32})"'
+                datasourceUid: tempo
+                url: '$${__value.raw}'
+                urlDisplayLabel: Open trace

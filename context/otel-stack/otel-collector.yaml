@@ -6,15 +6,78 @@ receivers:
             http:
                 endpoint: 0.0.0.0:4318
 
+    # Container logs: one filelog receiver per running container discovered via the Docker API.
+    receiver_creator/docker-logs:
+        watch_observers: [docker_observer]
+        receivers:
+            filelog:
+                # `port == 0` is the port-less endpoint, so every container is read exactly once.
+                # The observability stack itself is skipped to avoid reading its own logs.
+                rule: >-
+                    type == "container" && port == 0
+                    && labels["com.docker.compose.service"] not in ["", "collector", "loki", "tempo", "prometheus", "grafana"]
+                config:
+                    include: [ '/var/lib/docker/containers/`container_id`/`container_id`-json.log' ]
+                    start_at: end
+                    storage: file_storage
+                    operators:
+                        - type: container
+                          format: docker
+                          add_metadata_from_filepath: false
+                resource_attributes:
+                    service.name: '`labels["com.docker.compose.service"]`'
+                    container.name: '`name`'
+                    compose.project: '`labels["com.docker.compose.project"]`'
+
+processors:
+    batch: {}
+
+    # Parse the Monolog Logstash JSON line written by the Spryker applications.
+    # The body stays the original line; selected fields become OTel log fields/attributes.
+    transform/spryker-logs:
+        error_mode: ignore
+        log_statements:
+            # Drop technical fields that would otherwise show up as structured metadata on every line.
+            - context: log
+              statements:
+                  - delete_key(attributes, "log.file.name")
+            - context: scope
+              statements:
+                  - set(name, "") where IsMatch(name, "filelogreceiver$")
+                  - set(version, "") where name == ""
+            - context: log
+              conditions:
+                  - IsMatch(body, "^\\s*\\{")
+              statements:
+                  - merge_maps(cache, ParseJSON(body), "upsert")
+                  - set(severity_text, cache["level"]) where cache["level"] != nil
+                  - set(severity_number, SEVERITY_NUMBER_DEBUG) where severity_text == "DEBUG"
+                  - set(severity_number, SEVERITY_NUMBER_INFO) where severity_text == "INFO"
+                  - set(severity_number, SEVERITY_NUMBER_INFO2) where severity_text == "NOTICE"
+                  - set(severity_number, SEVERITY_NUMBER_WARN) where severity_text == "WARNING"
+                  - set(severity_number, SEVERITY_NUMBER_ERROR) where severity_text == "ERROR"
+                  - set(severity_number, SEVERITY_NUMBER_FATAL) where severity_text == "CRITICAL" or severity_text == "ALERT" or severity_text == "EMERGENCY"
+                  - set(attributes["level"], cache["level"]) where cache["level"] != nil
+                  - set(attributes["application"], cache["type"]) where cache["type"] != nil
+                  - set(attributes["channel"], cache["channel"]) where cache["channel"] != nil
+                  - set(attributes["spryker.service.name"], cache["context"]["service.name"]) where cache["context"]["service.name"] != nil
+                  - set(trace_id.string, cache["context"]["trace_id"]) where cache["context"]["trace_id"] != nil
+                  - set(span_id.string, cache["context"]["span_id"]) where cache["context"]["span_id"] != nil
+
+    # Loki turns only resource attributes into labels, so move the low-cardinality
+    # fields used for filtering (application, level) to the resource.
+    groupbyattrs/spryker-logs:
+        keys: [ application, level ]
+
 exporters:
-    # Logs → Loki по OTLP/HTTP
-    otlphttp/loki:
+    # Logs → Loki via OTLP/HTTP
+    otlp_http/loki:
         endpoint: http://loki:3100/otlp
         tls:
             insecure: true
 
-    # Traces → Tempo по OTLP/gRPC
-    otlp:
+    # Traces → Tempo via OTLP/gRPC
+    otlp_grpc/tempo:
         endpoint: tempo:4317
         tls:
             insecure: true
@@ -26,29 +89,36 @@ exporters:
         retry_on_failure:
             enabled: true
 
-    # Metrics → /metrics endpoint, который будет скрейпить Prometheus
+    # Metrics → /metrics endpoint scraped by Prometheus
     prometheus:
         endpoint: "0.0.0.0:8889"
         namespace: "otel"
-
-processors:
-    batch: {}
 
 extensions:
     health_check:
         path: /health
     pprof: {}
     zpages: {}
+    docker_observer:
+        endpoint: unix:///var/run/docker.sock
+        include_all_containers: true
+    # Keeps the read offsets of the container log files across collector restarts.
+    file_storage:
+        directory: /var/lib/otelcol/file_storage
+        create_directory: true
 
 service:
-    extensions: [health_check, pprof, zpages]
+    extensions: [health_check, pprof, zpages, docker_observer, file_storage]
     pipelines:
         traces:
             receivers: [otlp]
             processors: [batch]
-            exporters: [otlp]
+            exporters: [otlp_grpc/tempo]
         metrics:
             receivers: [otlp]
             processors: [batch]
             exporters: [prometheus]
-
+        logs:
+            receivers: [otlp, receiver_creator/docker-logs]
+            processors: [transform/spryker-logs, groupbyattrs/spryker-logs, batch]
+            exporters: [otlp_http/loki]
