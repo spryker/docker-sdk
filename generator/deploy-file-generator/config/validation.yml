@@ -47,6 +47,8 @@ assets.mode:
     string-type:
 assets.compression.*.level:
     integer-type:
+assets.cache.paths:
+    array-type:
 
 # Groups
 groups.*.region:
@@ -61,6 +63,8 @@ groups.*.applications.*.endpoints.*.store:
     string-type:
 groups.*.applications.*.endpoints.*.services:
     array-type:
+groups.*.applications.*.endpoints.*.real-ip.header:
+    string-type:
 
 # Services
 services.*.engine:

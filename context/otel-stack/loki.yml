@@ -30,3 +30,14 @@ compactor:
 
 limits_config:
     allow_structured_metadata: true
+    # Logs arrive from the OpenTelemetry Collector via OTLP. Besides the default resource
+    # attributes (service.name → service_name, container.name → container_name, ...),
+    # index the fields used for filtering in the dashboards.
+    otlp_config:
+        resource_attributes:
+            attributes_config:
+                - action: index_label
+                  attributes:
+                      - compose.project
+                      - application
+                      - level

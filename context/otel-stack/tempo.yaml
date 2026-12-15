@@ -21,20 +21,21 @@ distributor:
                     endpoint: 0.0.0.0:4318
         jaeger:
             protocols:
-                thrift_http: {}
-                thrift_binary: {}
-                thrift_compact: {}
-                grpc: {}
-        zipkin: {}
-        opencensus: {}
+                thrift_http:
+                    endpoint: 0.0.0.0:14268
+                thrift_binary:
+                    endpoint: 0.0.0.0:6832
+                thrift_compact:
+                    endpoint: 0.0.0.0:6831
+                grpc:
+                    endpoint: 0.0.0.0:14250
+        zipkin:
+            endpoint: 0.0.0.0:9411
 
-ingester:
-    max_block_duration: 5m
-    # max_block_bytes: 100000000
-
-compactor:
+# Local development: keep traces no longer than 3 hours.
+backend_worker:
     compaction:
-        block_retention: 1h
+        block_retention: 3h
 
 metrics_generator:
     registry:
@@ -46,8 +47,6 @@ metrics_generator:
         remote_write:
             - url: http://prometheus:9090/api/v1/write
               send_exemplars: true
-    traces_storage:
-        path: /var/tempo/generator/traces
 
 storage:
     trace:
@@ -61,9 +60,24 @@ overrides:
     defaults:
         global:
             max_bytes_per_trace: 100000000
-        ingestion:
-            max_traces_per_user: 10000
         read:
             max_bytes_per_tag_values_query: 100000000
+        compaction:
+            # Local development: keep traces no longer than 3 hours.
+            block_retention: 3h
         metrics_generator:
-            processors: [service-graphs, span-metrics, local-blocks]
+            processors: [service-graphs, span-metrics]
+            processor:
+                span_metrics:
+                    # Extra labels on traces_spanmetrics_* used by the local dashboards
+                    # (attribute dots become underscores, e.g. db_system_name).
+                    dimensions:
+                        - http.request.method
+                        - http.response.status_code
+                        - db.system.name
+                        - messaging.system
+                        - server.address
+                        - error.type
+
+usage_report:
+    reporting_enabled: false

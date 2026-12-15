@@ -79,6 +79,8 @@ For contribution guidelines, see [Code contribution guide](https://docs.spryker.
 |                 |                 | 3.13          | &check;     |                                    |
 |                 |                 | 4.1           | &check;     |                                    |
 |                 |                 | 4.2           | &check;     |                                    |
+|                 |                 | 4.3           | &check;     |                                    |
+|                 |                 | 4.4           | &check;     |                                    |
 | session         | redis           | 5.0*          | &check;     |                                    |
 |                 | redis           | 6.2           | &check;     |                                    |
 |                 | valkey          | 7.2           | &check;     |                                    |
@@ -102,6 +104,7 @@ For contribution guidelines, see [Code contribution guide](https://docs.spryker.
 |                 |                 | 2.516.3       | &check;     |                                    |
 |                 |                 | 2.555.1       | &check;     |                                    |
 |                 |                 | 2.568.1       | &check;     |                                    |
+|                 |                 | 2.580.1       | &check;     |                                    |
 | webdriver       | phantomjs       | latest*       |             |                                    |
 |                 | chromedriver    | latest        | &check;     |                                    |
 | mail_catcher    | mailhog         | 1.0           | &check;     |                                    |
