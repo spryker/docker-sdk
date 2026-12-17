@@ -13,6 +13,14 @@ map $http_upgrade $connection_upgrade {
     ''      close;
 }
 
+# Host header for the upstream: keeps a custom port (for example a mapped host port), drops the default port of the scheme.
+map "$scheme://$http_host" $spryker_proxy_host {
+    "~^http://(?<spryker_proxy_host_name>.+):80$"   $spryker_proxy_host_name;
+    "~^https://(?<spryker_proxy_host_name>.+):443$" $spryker_proxy_host_name;
+    "~^https?://$"                                  $host;
+    default                                         $http_host;
+}
+
 map "${SPRYKER_XDEBUG_MODE_ENABLE}" $xdebug_mode_enabled {
     "1"      "_xdebug";
     default "";
